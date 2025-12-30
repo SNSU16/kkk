@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026跨年倒计时烟花秀</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(to bottom, #000428, #004e92);
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            height: 100vh;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        
+        .center-info {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            text-align: center;
+        }
+        
+        .countdown {
+            font-size: 100px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 20px #ff00ff, 0 0 40px #ff00ff, 0 0 60px #ff00ff;
+            animation: glow 1s ease-in-out infinite;
+        }
+        
+        @keyframes glow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .new-year-text {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);   /* 完全居中 */
+        z-index: 10;
+        font-size: 80px;
+        font-weight: bold;
+        background: linear-gradient(45deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3);
+        background-size: 400% 400%;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+            animation: gradient 3s ease infinite,           /* 彩虹渐变 */
+            enter 1s cubic-bezier(0.68, -0.55, 0.27, 1.55) forwards; /* 入场 */
+        opacity: 0;
+        display: none;
+}
+
+/* 2. 入场关键帧：放大+淡入+轻微回弹 */
+        @keyframes enter {
+            0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+            60%  { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+            100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        
+        .year-text {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            font-size: 60px;
+            color: #fff;
+            text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+        }
+    </style>
+</head>
+<body>
+    <div class="year-text">距离2026年跨年</div>
+    
+    <div class="center-info">
+        <div class="countdown" id="countdown"></div>
+    </div>
+    
+    <div class="new-year-text" id="newYearText" onanimationend="this.classList.add('enter-done')">新年快乐！</div>
+    <canvas id="fireworks"></canvas>
+
+    <script>
+        const canvas = document.getElementById('fireworks');
+        const ctx = canvas.getContext('2d');
+        const countdownEl = document.getElementById('countdown');
+        const newYearText = document.getElementById('newYearText');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        let particles = [];
+        let rockets = [];
+        let celebrationStarted = false;
+        
+        // 目标时间：2026年1月1日 00:00:00 (北京时间)
+        let targetTime = new Date('2026-01-01T00:00:00+08:00');
+        
+        class Rocket {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = canvas.height;
+                this.targetY = Math.random() * canvas.height * 0.3 + 50;
+                this.speed = Math.random() * 3 + 4;
+                this.color = this.getRandomColor();
+                this.exploded = false;
+                this.size = Math.random() * 3 + 2;
+            }
+            
+            getRandomColor() {
+                const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500', '#ff69b4'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            update() {
+                if (this.y > this.targetY) {
+                    this.y -= this.speed;
+                } else if (!this.exploded) {
+                    this.explode();
+                    this.exploded = true;
+                }
+            }
+            
+            explode() {
+                const particleCount = Math.random() * 50 + 80;
+                for (let i = 0; i < particleCount; i++) {
+                    particles.push(new Particle(this.x, this.y, this.color));
+                }
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // 尾巴效果
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x, this.y + 20);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+        
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocity = {
+                    x: (Math.random() - 0.5) * 10,
+                    y: (Math.random() - 0.5) * 10
+                };
+                this.alpha = 1;
+                this.decay = Math.random() * 0.02 + 0.01;
+                this.gravity = 0.1;
+                this.size = Math.random() * 4 + 2;
+            }
+            
+            update() {
+                this.velocity.y += this.gravity;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.alpha -= this.decay;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        function createFirework() {
+            if (celebrationStarted && Math.random() < 0.08) {
+                rockets.push(new Rocket());
+            }
+        }
+        
+        function updateCountdown() {
+            const now = new Date();
+            const beijingTime = new Date(now.toLocaleString("en-US", {timeZone: "Asia/Shanghai"}));
+            const timeDiff = targetTime - beijingTime;
+            
+            if (timeDiff <= 0) {
+                if (!celebrationStarted) {
+                    celebrationStarted = true;
+                    countdownEl.style.display = 'none';
+                    newYearText.style.display = 'block';
+                    
+                    // 启动庆祝烟花
+                    for (let i = 0; i < 20; i++) {
+                        setTimeout(() => {
+                            rockets.push(new Rocket());
+                        }, i * 150);
+                    }
+                }
+                return;
+            }
+            
+            const hours = Math.floor(timeDiff / (1000 * 60 * 60));
+            const minutes = Math.floor((timeDiff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
+            
+            const displayHours = hours.toString().padStart(2, '0');
+            const displayMinutes = minutes.toString().padStart(2, '0');
+            const displaySeconds = seconds.toString().padStart(2, '0');
+            
+            countdownEl.textContent = `${displayHours}:${displayMinutes}:${displaySeconds}`;
+        }
+        
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            createFirework();
+            
+            // 更新和绘制火箭
+            for (let i = rockets.length - 1; i >= 0; i--) {
+                rockets[i].update();
+                rockets[i].draw();
+                
+                if (rockets[i].exploded) {
+                    rockets.splice(i, 1);
+                }
+            }
+            
+            // 更新和绘制粒子
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                
+                if (particles[i].alpha <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // 更新倒计时（每秒更新）
+        setInterval(updateCountdown, 500);
+        updateCountdown(); // 立即执行一次
+        
+        // 窗口大小调整
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+        
+        // 开始动画
+        animate();
+    </script>
+</body>
+</html>
